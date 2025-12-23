@@ -1,0 +1,462 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>魔法百数板：像素大揭秘</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: #f0f4f8;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 20px;
+            margin: 0;
+            touch-action: manipulation;
+        }
+
+        h1 {
+            color: #333;
+            margin-bottom: 10px;
+            font-size: 1.5rem;
+        }
+
+        /* 游戏控制区 */
+        #game-header {
+            display: flex;
+            justify-content: space-between;
+            width: 100%;
+            max-width: 500px;
+            margin-bottom: 15px;
+            align-items: center;
+        }
+
+        .level-select {
+            padding: 8px;
+            border-radius: 8px;
+            border: 1px solid #ccc;
+            font-size: 1rem;
+        }
+
+        .status-box {
+            background: white;
+            padding: 10px 20px;
+            border-radius: 20px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+            font-weight: bold;
+            color: #2c3e50;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        #target-number {
+            font-size: 1.5rem;
+            color: #e74c3c;
+        }
+
+        /* 百数板网格 */
+        #grid-container {
+            display: grid;
+            grid-template-columns: repeat(10, 1fr);
+            gap: 4px;
+            width: 100%;
+            max-width: 500px;
+            background: #fff;
+            padding: 10px;
+            border-radius: 12px;
+            box-shadow: 0 8px 16px rgba(0,0,0,0.1);
+        }
+
+        .grid-cell {
+            aspect-ratio: 1;
+            background-color: #e2e8f0;
+            border-radius: 6px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 1rem;
+            color: #64748b;
+            cursor: pointer;
+            transition: all 0.2s;
+            user-select: none;
+            font-weight: bold;
+        }
+
+        .grid-cell:hover {
+            background-color: #cbd5e1;
+        }
+
+        .grid-cell:active {
+            transform: scale(0.9);
+        }
+
+        /* 状态样式 */
+        .grid-cell.correct {
+            color: white;
+            transform: scale(1.05);
+            box-shadow: 0 0 10px rgba(0,0,0,0.2);
+            border: none;
+        }
+
+        .grid-cell.wrong {
+            animation: shake 0.4s;
+            background-color: #ffcccc;
+        }
+
+        /* 胜利遮罩 */
+        #win-overlay {
+            position: fixed;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background: rgba(0,0,0,0.85);
+            display: none;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 100;
+            color: white;
+            padding: 20px;
+            text-align: center;
+        }
+
+        #win-overlay h2 {
+            font-size: 2.5rem;
+            margin-bottom: 10px;
+            color: #ffd700;
+            text-shadow: 0 0 20px orange;
+        }
+
+        /* 通关照片样式 */
+        #win-photo {
+            max-width: 90%;
+            max-height: 50vh;
+            border-radius: 15px;
+            box-shadow: 0 0 30px rgba(255, 255, 255, 0.4);
+            margin-bottom: 20px;
+            display: none; /* 默认隐藏 */
+            border: 5px solid white;
+        }
+
+        /* 照片弹出动画 */
+        .pop-in {
+            animation: popIn 0.8s cubic-bezier(0.68, -0.55, 0.265, 1.55);
+        }
+
+        @keyframes popIn {
+            0% { transform: scale(0) rotate(-10deg); opacity: 0; }
+            100% { transform: scale(1) rotate(0deg); opacity: 1; }
+        }
+
+        button.restart-btn {
+            padding: 15px 40px;
+            font-size: 1.5rem;
+            background: #4caf50;
+            color: white;
+            border: none;
+            border-radius: 50px;
+            cursor: pointer;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.3);
+            transition: transform 0.2s;
+        }
+        button.restart-btn:hover {
+            transform: scale(1.05);
+        }
+
+        /* 动画 */
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            25% { transform: translateX(-5px); }
+            75% { transform: translateX(5px); }
+        }
+
+        @media (max-width: 400px) {
+            .grid-cell {
+                font-size: 0.8rem;
+                border-radius: 4px;
+            }
+            #grid-container {
+                gap: 2px;
+                padding: 5px;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <h1>🔢 魔法百数板</h1>
+
+    <div id="game-header">
+        <select id="level-select" class="level-select">
+            <option value="heart">关卡 1: 爱心 ❤️</option>
+            <option value="smile">关卡 2: 笑脸 😊</option>
+            <option value="creeper">关卡 3: 苦力怕 🟩</option>
+            <option value="mario">关卡 4: 蘑菇 🍄</option>
+            <option value="photo" selected>关卡 5: 神秘大合照 📸</option> <!-- 默认选中这个 -->
+            <option value="random">挑战: 随机数 🎲</option>
+        </select>
+        
+        <div class="status-box">
+            请找数字: <span id="target-number">...</span>
+            <button id="speak-btn" style="border:none; background:none; font-size:1.2rem; cursor:pointer;">🔊</button>
+        </div>
+    </div>
+
+    <div id="grid-container">
+        <!-- 网格将通过 JS 生成 -->
+    </div>
+
+    <div id="win-overlay">
+        <h2 id="win-text">图案完成!</h2>
+        <!-- 这里是通关照片 -->
+        <img id="win-photo" src="" alt="恭喜通关！请确保图片文件在同一目录下">
+        <button class="restart-btn" onclick="initLevel()">再玩一次</button>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+    <script>
+        const gridContainer = document.getElementById('grid-container');
+        const targetDisplay = document.getElementById('target-number');
+        const levelSelect = document.getElementById('level-select');
+        const winOverlay = document.getElementById('win-overlay');
+        const winPhoto = document.getElementById('win-photo');
+        const winText = document.getElementById('win-text');
+        const speakBtn = document.getElementById('speak-btn');
+
+        let currentTargetIndex = 0;
+        let targetNumbers = []; // 当前关卡需要找的数字列表
+        let currentLevelData = null;
+        let isGameActive = false;
+
+        // 你的合照文件名
+        const MY_PHOTO_NAME = '微信图片_20251223194043_48_157.jpg';
+
+        // 关卡数据 (数字是从1开始的)
+        const levels = {
+            heart: {
+                color: '#ff4757',
+                numbers: [
+                    22, 23, 28, 29,
+                    31, 32, 33, 34, 37, 38, 39, 40,
+                    41, 42, 43, 44, 45, 46, 47, 48, 49, 50,
+                    52, 53, 54, 55, 56, 57, 58, 59,
+                    63, 64, 65, 66, 67, 68,
+                    74, 75, 76, 77,
+                    85, 86
+                ]
+            },
+            smile: {
+                color: '#ffa502',
+                numbers: [
+                    2, 3, 4, 5, 6, 7, 8, 9,
+                    11, 20, 21, 23, 28, 30, 31, 40,
+                    41, 50, 51, 60, 61, 62, 69, 70,
+                    72, 79, 83, 84, 85, 86, 87, 88, 94, 95, 96, 97
+                ]
+            },
+            creeper: {
+                color: '#2ecc71',
+                numbers: [
+                    23, 24, 27, 28, 33, 34, 37, 38, 44, 45, 46, 47,
+                    53, 54, 55, 56, 57, 58, 63, 64, 67, 68, 73, 74, 77, 78
+                ]
+            },
+            mario: {
+                color: '#e84118',
+                numbers: [
+                    15, 16, 23, 24, 25, 26, 27, 28, 32, 33, 34, 35, 36, 37, 38, 39,
+                    42, 44, 47, 49, 52, 59, 63, 64, 65, 66, 67, 68,
+                    74, 75, 76, 77, 84, 85, 86, 87
+                ]
+            },
+            photo: {
+                color: '#9b59b6', // 紫色
+                // 一个礼物盒/相机的形状 🎁
+                numbers: [
+                    35, 36, // 蝴蝶结
+                    44, 45, 46, 47, // 盒子顶
+                    54, 55, 56, 57, // 盒子身
+                    64, 65, 66, 67,
+                    74, 75, 76, 77
+                ]
+            },
+            random: {
+                color: '#3498db',
+                numbers: [] // 动态生成
+            }
+        };
+
+        // 初始化网格
+        function createGrid() {
+            gridContainer.innerHTML = '';
+            for (let i = 1; i <= 100; i++) {
+                const cell = document.createElement('div');
+                cell.classList.add('grid-cell');
+                cell.textContent = i;
+                cell.dataset.number = i;
+                cell.addEventListener('click', handleCellClick);
+                gridContainer.appendChild(cell);
+            }
+        }
+
+        // 初始化关卡
+        function initLevel() {
+            winOverlay.style.display = 'none';
+            winPhoto.style.display = 'none'; // 重置照片
+            winPhoto.classList.remove('pop-in');
+            
+            createGrid();
+            
+            const levelKey = levelSelect.value;
+            
+            if (levelKey === 'random') {
+                currentLevelData = { color: '#3498db', numbers: [] };
+                while(currentLevelData.numbers.length < 10) {
+                    let r = Math.floor(Math.random() * 100) + 1;
+                    if(currentLevelData.numbers.indexOf(r) === -1) currentLevelData.numbers.push(r);
+                }
+            } else {
+                currentLevelData = levels[levelKey];
+            }
+
+            // 克隆并打乱顺序
+            targetNumbers = [...currentLevelData.numbers];
+            shuffleArray(targetNumbers);
+            
+            currentTargetIndex = 0;
+            isGameActive = true;
+            
+            updateTargetDisplay();
+        }
+
+        function updateTargetDisplay() {
+            if (currentTargetIndex < targetNumbers.length) {
+                const num = targetNumbers[currentTargetIndex];
+                targetDisplay.textContent = num;
+                speakNumber(num);
+                targetDisplay.style.transform = "scale(1.5)";
+                setTimeout(() => targetDisplay.style.transform = "scale(1)", 200);
+            } else {
+                gameWin();
+            }
+        }
+
+        function handleCellClick(e) {
+            if (!isGameActive) return;
+
+            const cell = e.target;
+            const clickedNum = parseInt(cell.dataset.number);
+            const targetNum = targetNumbers[currentTargetIndex];
+
+            if (cell.classList.contains('correct')) return;
+
+            if (clickedNum === targetNum) {
+                cell.classList.add('correct');
+                cell.style.backgroundColor = currentLevelData.color;
+                playTone(600, 'sine'); 
+                currentTargetIndex++;
+                updateTargetDisplay();
+            } else {
+                cell.classList.add('wrong');
+                playTone(200, 'sawtooth'); 
+                speakNumber(clickedNum, false); 
+                setTimeout(() => {
+                    cell.classList.remove('wrong');
+                }, 500);
+            }
+        }
+
+        function gameWin() {
+            isGameActive = false;
+            playWinSound();
+            
+            setTimeout(() => {
+                // 淡化背景
+                if (levelSelect.value !== 'random') {
+                    document.querySelectorAll('.grid-cell').forEach(cell => {
+                        if (!cell.classList.contains('correct')) {
+                            cell.style.opacity = '0.3';
+                        }
+                    });
+                }
+                
+                winOverlay.style.display = 'flex';
+                
+                // --- 核心修改：如果是照片关卡，显示照片 ---
+                if (levelSelect.value === 'photo') {
+                    winText.textContent = "我们是最棒的！🎉";
+                    winPhoto.src = MY_PHOTO_NAME; // 设置图片路径
+                    winPhoto.style.display = 'block';
+                    winPhoto.classList.add('pop-in'); // 添加弹出动画
+                } else {
+                    winText.textContent = "图案完成!";
+                    winPhoto.style.display = 'none';
+                }
+
+                // 撒花特效
+                confetti({
+                    particleCount: 200,
+                    spread: 100,
+                    origin: { y: 0.6 },
+                    scalar: 1.2
+                });
+                // 再来一波
+                setTimeout(() => {
+                    confetti({ particleCount: 100, angle: 60, spread: 55, origin: { x: 0 } });
+                    confetti({ particleCount: 100, angle: 120, spread: 55, origin: { x: 1 } });
+                }, 500);
+
+            }, 500);
+        }
+
+        function shuffleArray(array) {
+            for (let i = array.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [array[i], array[j]] = [array[j], array[i]];
+            }
+        }
+
+        function speakNumber(num, isTarget = true) {
+            if ('speechSynthesis' in window) {
+                const text = isTarget ? `请找数字，${num}` : `${num}`;
+                const msg = new SpeechSynthesisUtterance(text);
+                msg.lang = 'zh-CN';
+                msg.rate = 1.0;
+                window.speechSynthesis.cancel();
+                window.speechSynthesis.speak(msg);
+            }
+        }
+
+        const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        function playTone(freq, type) {
+            if (audioCtx.state === 'suspended') audioCtx.resume();
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.type = type;
+            osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+            gain.gain.setValueAtTime(0.1, audioCtx.currentTime);
+            gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.3);
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+            osc.start();
+            osc.stop(audioCtx.currentTime + 0.3);
+        }
+
+        function playWinSound() {
+            setTimeout(() => playTone(400, 'sine'), 0);
+            setTimeout(() => playTone(500, 'sine'), 100);
+            setTimeout(() => playTone(600, 'sine'), 200);
+            setTimeout(() => playTone(800, 'sine'), 400);
+        }
+
+        levelSelect.addEventListener('change', initLevel);
+        speakBtn.addEventListener('click', () => {
+            if (isGameActive && targetNumbers[currentTargetIndex]) {
+                speakNumber(targetNumbers[currentTargetIndex]);
+            }
+        });
+
+        initLevel();
+    </script>
+</body>
+</html>
