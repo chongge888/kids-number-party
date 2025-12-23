@@ -208,7 +208,7 @@
 
     <div id="win-overlay">
         <h2 id="win-text">图案完成!</h2>
-        <!-- 这里是通关照片 -->
+        <!-- 核心优化：img标签直接放在这里，JS会负责在页面加载时就给它赋值src以便预加载 -->
         <img id="win-photo" src="" alt="恭喜通关！请确保图片文件在同一目录下">
         <button class="restart-btn" onclick="initLevel()">再玩一次</button>
     </div>
@@ -230,6 +230,12 @@
 
         // 你的合照文件名
         const MY_PHOTO_NAME = '微信图片_20251223194043_48_157.jpg';
+
+        // 【核心优化点】
+        // 立即设置图片源，让浏览器马上开始预加载
+        // 即使图片现在是 display: none，浏览器也会在后台默默下载它
+        // 这样等到通关显示时，就是秒开了
+        winPhoto.src = MY_PHOTO_NAME;
 
         // 关卡数据 (数字是从1开始的)
         const levels = {
@@ -302,7 +308,8 @@
         // 初始化关卡
         function initLevel() {
             winOverlay.style.display = 'none';
-            winPhoto.style.display = 'none'; // 重置照片
+            // 注意：这里只控制显示/隐藏，不再重新赋值 src，避免重复加载
+            winPhoto.style.display = 'none'; 
             winPhoto.classList.remove('pop-in');
             
             createGrid();
@@ -385,9 +392,9 @@
                 // --- 核心修改：如果是照片关卡，显示照片 ---
                 if (levelSelect.value === 'photo') {
                     winText.textContent = "我们是最棒的！🎉";
-                    winPhoto.src = MY_PHOTO_NAME; // 设置图片路径
+                    // 图片已经预加载好了，直接显示
                     winPhoto.style.display = 'block';
-                    winPhoto.classList.add('pop-in'); // 添加弹出动画
+                    winPhoto.classList.add('pop-in'); 
                 } else {
                     winText.textContent = "图案完成!";
                     winPhoto.style.display = 'none';
